@@ -79,8 +79,9 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	_follow_panel()
 
-# Clicks and drags on the grabber, the title and the left edge (a touch, or the mouse emulated from
-# it, comes as either; the two copies of an event do the same)
+# Clicks and drags on the grabber, the title and the left edge. A touch comes twice, as itself and
+# as the mouse emulated from it: the first copy of a press starts, the second is taken too (so that
+# nothing under the menu sees half of it)
 func _input(event: InputEvent) -> void:
 	var position := Vector2.ZERO
 	var phase := ""
@@ -100,7 +101,10 @@ func _input(event: InputEvent) -> void:
 		return
 	match phase:
 		"press":
-			if _press or not _starts_drag(position):
+			if not _starts_drag(position):
+				return
+			if _press:
+				get_viewport().set_input_as_handled()  # the other copy of this press
 				return
 			_press = true
 			_dragging = false
@@ -116,6 +120,9 @@ func _input(event: InputEvent) -> void:
 			if not _dragging and absf(position.x - _press_position.x) >= DRAG_START:
 				_dragging = true
 				_kill_tween()
+				# From where the panel is now (it may have moved since the press, still animating)
+				_press_panel_x = menu_panel.position.x
+				_press_position.x = position.x
 				_set_layers_visible(true)
 			if _dragging:
 				_drag_to(position.x)
@@ -141,9 +148,13 @@ func _starts_drag(position: Vector2) -> bool:
 func _closed_x() -> float:
 	return -menu_panel.size.x * menu_panel.scale.x - 2.0  # just off-screen, with its outline
 
-# The menu's scale for the window: as the HUD's, but not below 1
+# The menu's scale for the window: as the HUD's, but not below 1 (its text stays legible), unless
+# the window is too narrow for the panel and the grabber
 func _ui_scale() -> float:
-	return clampf(get_viewport_rect().size.y / REFERENCE_HEIGHT, 1.0, 2.0)  # not smaller: its text stays legible
+	var view := get_viewport_rect().size
+	var s := clampf(view.y / REFERENCE_HEIGHT, 1.0, 2.0)
+	var width := menu_panel.size.x + HANDLE_SIZE.x  # unscaled
+	return maxf(minf(s, (view.x - 20.0) / maxf(width, 1.0)), 0.5)
 
 # Scales the menu and fits the panel to the window's height
 func _apply_scale() -> void:
@@ -175,6 +186,9 @@ func _drag_to(x: float) -> void:
 
 # After a drag: open or closed, the way it was flung or else the nearer
 func _settle() -> void:
+	# A drag held still before the release is not a fling (no motion came to slow the speed down)
+	if Time.get_ticks_msec() / 1000.0 - _last_time > 0.1:
+		_speed = 0.0
 	if absf(_speed) >= FLING_SPEED:
 		_is_open = _speed > 0.0
 	else:
@@ -256,7 +270,6 @@ static func _panel_box(color: Color, filled: bool) -> StyleBoxFlat:
 func _style_handle() -> void:
 	edge_handle.text = ""
 	edge_handle.focus_mode = Control.FOCUS_NONE
-	edge_handle.tooltip_text = "Settings"
 	edge_handle.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	edge_handle.custom_minimum_size = HANDLE_SIZE
 	edge_handle.offset_top = -HANDLE_SIZE.y * 0.5
@@ -311,6 +324,10 @@ func _toggle() -> void:
 func _apply_layout(immediate: bool) -> void:
 	if menu_panel.size.x <= 0.0:
 		return
+	if immediate:
+		# A layout from scratch (the window changed) ends a drag going on
+		_press = false
+		_dragging = false
 	_apply_scale()
 
 	# Closed: the panel (with its outline) just off-screen to the left

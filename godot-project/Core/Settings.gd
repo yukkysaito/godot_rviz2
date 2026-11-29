@@ -46,6 +46,7 @@ const DEFAULTS := {
 
 const PROJECT_FILE := "res://Config/project.cfg"
 const USER_FILE := "user://settings.cfg"
+const SAVE_DELAY := 0.5  # [s]
 const PRESET_DIR := "res://Config/Presets/"
 
 signal changed(key: String, value: Variant)
@@ -140,13 +141,20 @@ func _merge_config(config: ConfigFile) -> void:
 			if DEFAULTS.has(key):
 				_values[key] = config.get_value(section, name)
 
+# Saves a little later, once for many changes (a slider dragged changes its value every frame)
 func _save_soon() -> void:
 	if _save_pending:
 		return
 	_save_pending = true
-	_save.call_deferred()
+	get_tree().create_timer(SAVE_DELAY).timeout.connect(_save)
+
+func _exit_tree() -> void:
+	if _save_pending:
+		_save()  # not lost when the app quits right after a change
 
 func _save() -> void:
+	if not _save_pending:
+		return
 	_save_pending = false
 	var err := _user.save(USER_FILE)
 	if err != OK:

@@ -39,7 +39,11 @@ func _process(delta):
 	arr[Mesh.ARRAY_VERTEX] = verts
 #	arr[Mesh.ARRAY_TEX_UV] = uvs
 
+	# No points from a cloud that has some: its transform is not there yet; it is tried again next
+	# frame (kept new), the last points staying meanwhile. An empty cloud clears them.
+	if verts.is_empty() and pointcloud.get_point_count() > 0:
+		return
+	mesh.clear_surfaces()
 	if !verts.is_empty():
-		mesh.clear_surfaces()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS, arr)
 	pointcloud.set_old()

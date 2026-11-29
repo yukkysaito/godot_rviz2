@@ -60,5 +60,7 @@ private:
   };
 
   std::unordered_map<int64_t, GroupState> group_states_;
-  const void * last_processed_msg_ = nullptr;
+  // Held (not only its address): a freed message's address can be reused by a newer one, which
+  // would then look already processed
+  autoware_perception_msgs::msg::TrafficLightGroupArray::ConstSharedPtr last_processed_msg_;
 };

@@ -181,16 +181,12 @@ Array DynamicObjects::get_dynamic_object_list(bool ignore_unknown_object)
     const auto & quat = object.kinematics.initial_pose_with_covariance.pose.orientation;
     const auto & shape = object.shape;
 
-    double roll, pitch, yaw;
-    // Convert the quaternion to roll, pitch, yaw
-    tf2::Quaternion quaternion(quat.x, quat.y, quat.z, quat.w);
-    tf2::Matrix3x3(quaternion).getRPY(roll, pitch, yaw);
 
     const uint8_t label = main_label(object);
     Dictionary dynamic_object;
     dynamic_object["id"] = to_uuid_string(object);
     dynamic_object["position"] = view.to_godot(pos);
-    dynamic_object["rotation"] = ros2_to_godot(roll, pitch, yaw);
+    dynamic_object["rotation"] = ros2_to_godot_rotation(quat.x, quat.y, quat.z, quat.w);
     dynamic_object["size"] = object_size(shape);
     dynamic_object["velocity"] = ros2_to_godot(velocity.x, velocity.y, velocity.z);
     if (label == Label::PEDESTRIAN) {

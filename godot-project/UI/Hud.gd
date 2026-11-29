@@ -85,7 +85,7 @@ func status_bar_insets() -> Vector2:
 	var origin := Vector2(28, 28) * t
 	# The wider of the two modes, so that the row does not move when the mode changes
 	var mode := maxf(_mode_rect(origin, t, "AUTO").end.x, _mode_rect(origin, t, "MANUAL").end.x)
-	var clock := FONT_LIGHT.get_string_size(_clock, HORIZONTAL_ALIGNMENT_LEFT, -1, int(30 * t)).x
+	var clock := FONT_LIGHT.get_string_size(_clock, HORIZONTAL_ALIGNMENT_LEFT, -1, _font_px(30 * t)).x
 	return Vector2(mode, 32 * t + clock)
 
 func _draw() -> void:

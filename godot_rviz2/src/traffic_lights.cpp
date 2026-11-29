@@ -143,8 +143,8 @@ Array TrafficLights::get_traffic_light_status_changes(double stale_seconds)
 
   // New message: report groups whose status differs from what was last reported
   const auto last_msg = get_last_msg();
-  if (last_msg && last_msg.value().get() != last_processed_msg_) {
-    last_processed_msg_ = last_msg.value().get();
+  if (last_msg && last_msg.value() != last_processed_msg_) {
+    last_processed_msg_ = last_msg.value();
     for (const auto & group : last_msg.value()->traffic_light_groups) {
       auto packed = pack_elements(group);
       auto & state = group_states_[group.traffic_light_group_id];
