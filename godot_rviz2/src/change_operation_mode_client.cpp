@@ -52,24 +52,42 @@ bool OperationModeChanger::change_to_autonomous_mode()
   if (!client_ || !client_->service_is_ready()) {
     return false;
   }
+  give_up_stale_request();
   if (request_state_->load() == static_cast<int>(RequestState::Pending)) {
     return false;
   }
 
   using Service = autoware_adapi_v1_msgs::srv::ChangeOperationMode;
   request_state_->store(static_cast<int>(RequestState::Pending));
+  sent_at_ = std::chrono::steady_clock::now();
   auto state = request_state_;
   client_->async_send_request(
     std::make_shared<Service::Request>(), [state](rclcpp::Client<Service>::SharedFuture future) {
-      const auto response = future.get();
-      const bool success = response && response->status.success;
+      bool success = false;
+      try {
+        const auto response = future.get();
+        success = response && response->status.success;
+      } catch (const std::exception &) {
+        // No response (the request was dropped): failed
+      }
       state->store(static_cast<int>(success ? RequestState::Succeeded : RequestState::Failed));
     });
   return true;
 }
 
+bool OperationModeChanger::give_up_stale_request()
+{
+  if (request_state_->load() != static_cast<int>(RequestState::Pending)) return false;
+  if (std::chrono::steady_clock::now() - sent_at_ < REQUEST_TIMEOUT) return false;
+  if (client_) client_->prune_pending_requests();
+  // Only if the response did not come meanwhile
+  int pending = static_cast<int>(RequestState::Pending);
+  return request_state_->compare_exchange_strong(pending, static_cast<int>(RequestState::Failed));
+}
+
 String OperationModeChanger::get_request_state()
 {
+  give_up_stale_request();
   switch (static_cast<RequestState>(request_state_->load())) {
     case RequestState::Pending:
       return "pending";

@@ -23,7 +23,11 @@ func _ready() -> void:
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	Settings.bind(key, func(value): _select(maxi(values.find(str(value)), 0), false))
+	# A value from elsewhere jumps there; the one just picked here slides (already started)
+	Settings.bind(key, func(value):
+		var index := maxi(values.find(str(value)), 0)
+		if index != _selected or _tween == null or not _tween.is_running():
+			_select(index, false))
 	mouse_exited.connect(func():
 		_hovered = -1
 		queue_redraw())

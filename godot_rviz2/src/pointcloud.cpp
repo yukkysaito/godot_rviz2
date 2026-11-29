@@ -19,7 +19,6 @@
 #include "util.hpp"
 
 #include "sensor_msgs/msg/point_field.hpp"
-#include "sensor_msgs/point_cloud2_iterator.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -31,10 +30,72 @@
 #include <utility>
 #include <vector>
 
+namespace
+{
+// The x, y and z of a point cloud's points, read by their index. Checked once: a cloud without
+// float x, y and z, or with less data than its size says (a broken publisher), has no points; so
+// a malformed message is skipped, rather than read past its end.
+class CloudXyz
+{
+public:
+  explicit CloudXyz(const sensor_msgs::msg::PointCloud2 & msg)
+  : msg_(msg),
+    off_x_(float_field_offset(msg, "x")),
+    off_y_(float_field_offset(msg, "y")),
+    off_z_(float_field_offset(msg, "z"))
+  {
+    if (off_x_ < 0 || off_y_ < 0 || off_z_ < 0) return;
+    const size_t points = static_cast<size_t>(msg.width) * msg.height;
+    if (points == 0) return;
+    // The data must hold the last point too
+    const size_t end_of_last = static_cast<size_t>(msg.height - 1) * msg.row_step +
+                               static_cast<size_t>(msg.width - 1) * msg.point_step +
+                               static_cast<size_t>(std::max({off_x_, off_y_, off_z_})) +
+                               sizeof(float);
+    if (end_of_last > msg.data.size()) {
+      std::cerr << "[godot_rviz2] a point cloud has less data than its size says" << std::endl;
+      return;
+    }
+    count_ = points;
+  }
+
+  size_t size() const { return count_; }
+
+  // The i-th point (i < size()), in the message's frame
+  Eigen::Vector3d at(size_t i) const
+  {
+    const size_t row = i / msg_.width;
+    const uint8_t * p =
+      msg_.data.data() + row * msg_.row_step + (i - row * msg_.width) * msg_.point_step;
+    float x, y, z;
+    std::memcpy(&x, p + off_x_, sizeof(float));
+    std::memcpy(&y, p + off_y_, sizeof(float));
+    std::memcpy(&z, p + off_z_, sizeof(float));
+    return Eigen::Vector3d(x, y, z);
+  }
+
+private:
+  static int float_field_offset(const sensor_msgs::msg::PointCloud2 & msg, const std::string & name)
+  {
+    for (const auto & field : msg.fields) {
+      if (field.name == name && field.datatype == sensor_msgs::msg::PointField::FLOAT32) {
+        return static_cast<int>(field.offset);
+      }
+    }
+    return -1;
+  }
+
+  const sensor_msgs::msg::PointCloud2 & msg_;
+  int off_x_, off_y_, off_z_;
+  size_t count_ = 0;
+};
+}  // namespace
+
 void PointCloud::_bind_methods()
 {
   // Bind the get_pointcloud method to Godot
   ClassDB::bind_method(D_METHOD("get_pointcloud"), &PointCloud::get_pointcloud);
+  ClassDB::bind_method(D_METHOD("get_point_count"), &PointCloud::get_point_count);
   ClassDB::bind_method(
     D_METHOD("start_tiles", "frame_id", "voxel_sizes", "tile_size", "origin"),
     &PointCloud::start_tiles);
@@ -66,6 +127,13 @@ static std::optional<Eigen::Isometry3d> lookup_cloud_transform(
   }
 }
 
+int64_t PointCloud::get_point_count()
+{
+  const auto last_msg = get_last_msg();
+  if (!last_msg) return 0;
+  return static_cast<int64_t>(CloudXyz(*last_msg.value()).size());
+}
+
 PackedVector3Array PointCloud::get_pointcloud(const String & frame_id)
 {
   PackedVector3Array pointcloud;
@@ -83,13 +151,13 @@ PackedVector3Array PointCloud::get_pointcloud(const String & frame_id)
     transform = *found;
   }
 
-  // Convert the point cloud to a Godot array
+  // Convert the point cloud to a Godot array, from ROS 2 to Godot's coordinate system
+  const CloudXyz cloud(msg);
   const ViewFrame view(frame);
-  sensor_msgs::PointCloud2ConstIterator<float> iter_x(msg, "x"), iter_y(msg, "y"), iter_z(msg, "z");
-  for (; iter_x != iter_x.end(); ++iter_x, ++iter_y, ++iter_z) {
-    // Append each point to the Godot array after converting from ROS 2 to Godot's coordinate system
-    pointcloud.append(
-      view.to_godot(Eigen::Vector3d(transform * Eigen::Vector3d(*iter_x, *iter_y, *iter_z))));
+  pointcloud.resize(static_cast<int64_t>(cloud.size()));
+  Vector3 * out = pointcloud.ptrw();
+  for (size_t i = 0; i < cloud.size(); ++i) {
+    out[i] = view.to_godot(Eigen::Vector3d(transform * cloud.at(i)));
   }
 
   return pointcloud;
@@ -129,15 +197,6 @@ private:
 };
 
 // Byte offset of a FLOAT32 field, or -1
-int float_field_offset(const sensor_msgs::msg::PointCloud2 & msg, const std::string & name)
-{
-  for (const auto & field : msg.fields) {
-    if (field.name == name && field.datatype == sensor_msgs::msg::PointField::FLOAT32) {
-      return static_cast<int>(field.offset);
-    }
-  }
-  return -1;
-}
 }  // namespace
 
 namespace
@@ -192,14 +251,14 @@ void quantize(
 /**
  * @brief Middle of the points of msg (ROS coordinates).
  */
-static Eigen::Vector3d middle_of(const sensor_msgs::msg::PointCloud2 & msg)
+static Eigen::Vector3d middle_of(const CloudXyz & cloud)
 {
   Eigen::Vector3d sum = Eigen::Vector3d::Zero();
   size_t count = 0;
-  sensor_msgs::PointCloud2ConstIterator<float> x(msg, "x"), y(msg, "y"), z(msg, "z");
-  for (; x != x.end(); ++x, ++y, ++z) {
-    if (!std::isfinite(*x) || !std::isfinite(*y) || !std::isfinite(*z)) continue;
-    sum += Eigen::Vector3d(*x, *y, *z);
+  for (size_t i = 0; i < cloud.size(); ++i) {
+    const Eigen::Vector3d p = cloud.at(i);
+    if (!p.allFinite()) continue;
+    sum += p;
     ++count;
   }
   return Eigen::Vector3d(sum / double(std::max<size_t>(1, count)));
@@ -217,21 +276,9 @@ static void make_tiles(
   if (!msg_ptr || tile_size <= 0.0 || voxel_sizes.empty()) return;
 
   const auto & msg = *msg_ptr;
-  const int off_x = float_field_offset(msg, "x");
-  const int off_y = float_field_offset(msg, "y");
-  const int off_z = float_field_offset(msg, "z");
-  if (off_x < 0 || off_y < 0 || off_z < 0) return;
-
-  const size_t num_points = static_cast<size_t>(msg.width) * msg.height;
+  const CloudXyz cloud(msg);
+  const size_t num_points = cloud.size();
   if (num_points == 0) return;
-  // The data must hold the last point too (a broken publisher may send less)
-  const size_t end_of_last = static_cast<size_t>(msg.height - 1) * msg.row_step +
-                             static_cast<size_t>(msg.width - 1) * msg.point_step +
-                             static_cast<size_t>(std::max({off_x, off_y, off_z})) + sizeof(float);
-  if (end_of_last > msg.data.size()) {
-    std::cerr << "[godot_rviz2] a point cloud has less data than its size says" << std::endl;
-    return;
-  }
   // From the message's frame to frame, if they differ; in double: in the map frame, the points
   // become large coordinates, which only become small again relative to the view
   std::optional<Eigen::Isometry3d> to_frame;
@@ -244,17 +291,10 @@ static void make_tiles(
     return to_frame ? Eigen::Vector3d(*to_frame * point) : point;
   };
   // The points relative to the view (the tiles too)
-  if (frame == kMapFrame) map_origin::resolve([&]() { return in_frame(middle_of(msg)); });
+  if (frame == kMapFrame) map_origin::resolve([&]() { return in_frame(middle_of(cloud)); });
   const ViewFrame view(frame);
-  const uint8_t * data = msg.data.data();
   auto point_at = [&](size_t i) {
-    const size_t row = i / msg.width;
-    const uint8_t * p = data + row * msg.row_step + (i - row * msg.width) * msg.point_step;
-    float x, y, z;
-    std::memcpy(&x, p + off_x, sizeof(float));
-    std::memcpy(&y, p + off_y, sizeof(float));
-    std::memcpy(&z, p + off_z, sizeof(float));
-    const Eigen::Vector3d v = view.to_view(in_frame(Eigen::Vector3d(x, y, z)));
+    const Eigen::Vector3d v = view.to_view(in_frame(cloud.at(i)));
     return RosPoint{float(v.x()), float(v.y()), float(v.z())};
   };
 

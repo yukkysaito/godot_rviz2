@@ -14,12 +14,15 @@ var _on := 0.0  # 0 off .. 1 on, animated
 var _tween: Tween
 
 func _ready() -> void:
+	# A value from elsewhere jumps there; one from this switch has its slide started already
 	Settings.bind(key, func(value):
+		if bool(value) == button_pressed and _tween and _tween.is_running():
+			return
 		set_pressed_no_signal(bool(value))
 		_slide(false))
 	toggled.connect(func(on: bool):
-		Settings.set_value(key, on)
-		_slide(true))
+		_slide(true)
+		Settings.set_value(key, on))
 	mouse_entered.connect(queue_redraw)
 	mouse_exited.connect(queue_redraw)
 

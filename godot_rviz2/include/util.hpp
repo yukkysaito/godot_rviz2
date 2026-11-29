@@ -102,6 +102,20 @@ inline Vector3 ros2_to_godot(const double & x, const double & y, const double & 
   return ros2_to_godot(static_cast<float>(x), static_cast<float>(y), static_cast<float>(z));
 }
 
+/**
+ * @brief A ROS orientation as Godot Euler angles, in the order Node3D.rotation and
+ * Basis.from_euler use (YXZ). Exact with roll and pitch together too (taking ROS's roll, pitch
+ * and yaw as Godot's angles is not: their orders differ). A zero quaternion is no rotation.
+ */
+inline Vector3 ros2_to_godot_rotation(double x, double y, double z, double w)
+{
+  // The axes map as positions do (x, y, z) -> (x, z, -y), a proper rotation, so the
+  // quaternion's axis does too
+  const Quaternion q(x, z, -y, w);
+  if (q.length_squared() < 1e-12) return Vector3();
+  return Basis(q.normalized()).get_euler(EULER_ORDER_YXZ);
+}
+
 inline Vector3 ros2_to_godot(const geometry_msgs::msg::Point & p)
 {
   return ros2_to_godot(p.x, p.y, p.z);

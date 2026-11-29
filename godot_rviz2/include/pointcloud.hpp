@@ -66,6 +66,12 @@ public:
   PackedVector3Array get_pointcloud(const String & frame_id = "map");
 
   /**
+   * @brief The number of points of the last message (0 if none): tells an empty cloud from one
+   * get_pointcloud() could not transform yet (TF not there).
+   */
+  int64_t get_point_count();
+
+  /**
    * @brief Splits the point cloud into square tiles on the ground plane and downsamples each tile
    * at several levels of detail, on a worker thread (for large maps).
    *

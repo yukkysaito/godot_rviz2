@@ -23,6 +23,7 @@
 #include "autoware_adapi_v1_msgs/srv/change_operation_mode.hpp"
 
 #include <atomic>
+#include <chrono>
 #include <memory>
 
 class OperationModeChanger : public RefCounted
@@ -35,6 +36,8 @@ public:
 
   /**
    * @brief Sends the request without waiting (the response is handled on the executor thread).
+   * A request without a response for REQUEST_TIMEOUT (the server went away after taking it) is
+   * given up: it counts as failed, and a new one can be sent.
    * @return true if the request was sent (false: no client, service not ready or still pending)
    */
   bool change_to_autonomous_mode();
@@ -48,11 +51,16 @@ public:
 
 private:
   enum class RequestState : int { Idle, Pending, Succeeded, Failed };
+  static constexpr std::chrono::seconds REQUEST_TIMEOUT{10};
+
+  // Gives up a pending request older than REQUEST_TIMEOUT (true if it did)
+  bool give_up_stale_request();
 
   rclcpp::Client<autoware_adapi_v1_msgs::srv::ChangeOperationMode>::SharedPtr client_;
   // Written from the executor thread when the response arrives
   std::shared_ptr<std::atomic<int>> request_state_ =
     std::make_shared<std::atomic<int>>(static_cast<int>(RequestState::Idle));
+  std::chrono::steady_clock::time_point sent_at_;
 
 protected:
   /**

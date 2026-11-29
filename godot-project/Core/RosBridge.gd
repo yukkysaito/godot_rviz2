@@ -83,7 +83,7 @@ var _ego_pose := EgoPose.new()
 var _spinner := GodotRviz2Spinner.new()
 
 # --- Route (latest values)
-var has_route := false  # a route was received
+var has_route := false  # a route was received (it stays true once one was: see has_active_route())
 var goal_position := Vector3.ZERO
 # Centerline of the route's lanelets from the start to the goal; empty until the map is built
 var route_line := PackedVector3Array()
@@ -204,6 +204,11 @@ func get_ego_yaw() -> float:
 	return _ego_pose.get_ego_rotation().y
 
 # True once the ego pose (map -> base_link) is available
+# A route to show: one was received and the routing state does not say it was cleared (the route
+# topic keeps the last one; without a routing state, e.g. an older Autoware, a received one counts)
+func has_active_route() -> bool:
+	return has_route and not routing_state.has_no_route()
+
 func is_ego_pose_ready() -> bool:
 	return get_ego_position() != Vector3.ZERO
 

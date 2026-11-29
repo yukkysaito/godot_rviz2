@@ -166,10 +166,11 @@ func _unhandled_input(event):
 			_auto_return_timer = 0.0
 
 	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+		# A wheel notch comes as a press and a release: zoom on the press only
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
 			camera_zoom_ratio *= camera_zoom_change_ratio
 			_auto_return_timer = 0.0
-		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
 			camera_zoom_ratio *= 2.0 - camera_zoom_change_ratio
 			_auto_return_timer = 0.0
 		if event.button_index == MOUSE_BUTTON_LEFT and not _is_touch_gesture_active():

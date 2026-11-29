@@ -58,7 +58,7 @@ public:
   }
 
   /**
-   * @brief Retrieves the ego vehicle's rotation (roll, pitch, yaw) in the map frame.
+   * @brief Retrieves the ego vehicle's rotation in the map frame, as Godot Euler angles (YXZ).
    *
    * @return Vector3 Rotation of the ego vehicle in Godot's coordinate system.
    */
@@ -71,15 +71,9 @@ public:
     // Return a default Vector3 if no transformation is found
     if (!transform) return Vector3(0, 0, 0);
 
-    // Extract the quaternion rotation from the transformation
+    // The rotation as Godot Euler angles
     const auto & rotation = transform.value().rotation;
-    double roll, pitch, yaw;
-
-    // Convert the quaternion to roll, pitch, yaw
-    tf2::Quaternion quaternion(rotation.x, rotation.y, rotation.z, rotation.w);
-    tf2::Matrix3x3(quaternion).getRPY(roll, pitch, yaw);
-    // Convert ROS 2 coordinates to Godot's coordinate system
-    return ros2_to_godot(roll, pitch, yaw);
+    return ros2_to_godot_rotation(rotation.x, rotation.y, rotation.z, rotation.w);
   }
 
 protected:

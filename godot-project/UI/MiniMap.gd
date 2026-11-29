@@ -156,6 +156,7 @@ func _process(delta: float) -> void:
 		return  # a window too small for it: keep the last view (a zoom of 0 would never recover)
 	_update_view(minf(_since_update, 0.5))
 	_since_update = 0.0
+	_route.visible = RosBridge.has_active_route()  # not the last one once the route is cleared
 	if _mode == "osm":
 		_tiles.update_view(_center, _zoom, _view_half_extent())
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -168,7 +169,7 @@ func _update_view(delta: float) -> void:
 	var target_center := ego
 	var target_rotation := 0.0
 	var target_zoom := size.x / follow_view_width
-	if _expanded and RosBridge.route_line.size() >= 2:
+	if _expanded and RosBridge.has_active_route() and RosBridge.route_line.size() >= 2:
 		var bounds := Rect2(ego, Vector2.ZERO)
 		for point in RosBridge.route_line:
 			bounds = bounds.expand(_to_2d(point))
@@ -244,7 +245,7 @@ func _build_road_tiles() -> void:
 func _draw_overlay() -> void:
 	var s := _scale()
 	var to_map := _world_to_map()
-	if RosBridge.has_route:
+	if RosBridge.has_active_route():
 		var goal := to_map * _to_2d(RosBridge.goal_position)
 		if Rect2(Vector2.ZERO, size).grow(-GOAL_INSET * s).has_point(goal):
 			_draw_goal(goal, s)
