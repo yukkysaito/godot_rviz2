@@ -204,14 +204,21 @@ var crosswalks: Array[Crosswalk] = []
 var cars: Array[Car] = []
 var zones: Array[Zone] = []
 var oncoming: Array[Oncoming] = []
-var reference: Run  # the reference planner's run: its time is the target time, it is the ghost
+# The reference planner's run, kept as what the game needs (not the run itself, which refers back
+# to the course): its time is the target time, its positions are the ghost, its score the rival's
+var target := 0.0  # [s]
+var ghost := PackedFloat32Array()  # [m] the ego's middle every step
+var rival_points := 0.0
 
 static func make(seed: int, course_name: String) -> PlannerCourse:
 	var course := PlannerCourse.new()
 	course.seed_value = seed
 	course.name = course_name
 	course._generate()
-	course.reference = course.plan()
+	var reference := course.plan()
+	course.target = reference.t
+	course.ghost = reference.trace
+	course.rival_points = reference.total()
 	return course
 
 func _generate() -> void:
@@ -333,7 +340,7 @@ class Run:
 	var failed := ""  # why, if it failed
 	var stop_error := 0.0  # [m] of the front from the goal line, at the end
 	var stopped_for := 0.0
-	var trace := PackedFloat32Array()  # s every step (the reference run's is drawn as the ghost)
+	var trace := PackedFloat32Array()  # s every step (the reference run's is the ghost)
 	var events: Array[String] = []  # since the last step, for the game to show
 
 	func front() -> float:
@@ -537,9 +544,9 @@ class Run:
 		result = minf(result, PlannerCourse._stop_command(v, course.length - ego_front - 0.4, 1.2))
 		return clampf(result, MAX_DECEL, MAX_ACCEL)
 
-# [s] the reference planner's time (its own, while it is being planned)
+# [s] the reference planner's time (0 while it is being planned)
 func target_time() -> float:
-	return reference.t if reference != null else 0.0
+	return target
 
 func new_run() -> Run:
 	var run := Run.new()

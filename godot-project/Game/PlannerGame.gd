@@ -93,6 +93,7 @@ func open() -> void:
 	prepare()
 	_state = State.TITLE
 	_pedaling = false
+	_keys = 0.0
 	set_process(true)
 	grab_focus()
 	queue_redraw()
@@ -100,6 +101,7 @@ func open() -> void:
 func close() -> void:
 	set_process(false)
 	_pedaling = false
+	_keys = 0.0  # a key let go while closed is not seen
 
 func _new_course() -> void:
 	if _daily:
@@ -261,6 +263,8 @@ func _box(fill: Color, border: Color, radius: float, shadow: float = 0.0) -> Sty
 	var key := [fill, border, int(radius), int(shadow)]
 	var box: StyleBoxFlat = _boxes.get(key)
 	if box == null:
+		if _boxes.size() > 600:
+			_boxes.clear()  # fading toasts make a new look every frame: do not keep them all
 		box = StyleBoxFlat.new()
 		box.bg_color = fill
 		box.border_color = border
@@ -531,9 +535,9 @@ func _draw_traffic() -> void:
 			continue
 		var heading := atan2((car.y(t + 0.1) - car.y(t - 0.1)) / 0.2, maxf(car.v(t), 1.0))
 		_draw_car(_to_screen(cs, car.y(t)), heading, CAR_COLORS[k % CAR_COLORS.size()], car.accel(t) < -0.5, ppm)
-	var ghost := _course.reference
-	if ghost != null and ghost.trace.size() > 0:
-		var gs := ghost.trace[mini(_ghost_index, ghost.trace.size() - 1)]
+	var ghost := _course.ghost
+	if ghost.size() > 0:
+		var gs := ghost[mini(_ghost_index, ghost.size() - 1)]
 		if _visible(gs):
 			_draw_ghost(_to_screen(gs, PlannerCourse.EGO_Y), ppm)
 	_draw_planned_path(ppm)
@@ -673,9 +677,9 @@ func _draw_hud() -> void:
 	for light in _course.lights:
 		var x := track.position.x + track.size.x * light.s / _course.length
 		draw_circle(Vector2(x, track.get_center().y), 6 * s, [GOOD, WARN, BAD][light.state(_run.t)], true, -1.0, true)
-	var ghost := _course.reference
-	if ghost != null and ghost.trace.size() > 0:
-		var gs := ghost.trace[mini(_ghost_index, ghost.trace.size() - 1)]
+	var ghost := _course.ghost
+	if ghost.size() > 0:
+		var gs := ghost[mini(_ghost_index, ghost.size() - 1)]
 		var gx := track.position.x + track.size.x * clampf(gs / _course.length, 0, 1)
 		draw_circle(Vector2(gx, track.get_center().y), 9 * s, Color.WHITE, true, -1.0, true)
 		draw_arc(Vector2(gx, track.get_center().y), 9 * s, 0, TAU, 32, INK_SOFT, 2.0 * s, true)
@@ -777,7 +781,7 @@ func _draw_title() -> void:
 	_buttons["daily"] = half
 	_buttons["random"] = other
 	var best := float(_best.get_value("best", _course_key(), 0.0))
-	var ghost_points := _course.reference.total()
+	var ghost_points := _course.rival_points
 	_text(FONT, _course.name, Vector2(x + 274 * s, by + 18 * s), 14, INK_SOFT)
 	_text(FONT_BOLD, "best  %s" % ("%d · %s" % [best, PlannerCourse.Run.rank(best)] if best > 0 else "-"),
 		Vector2(x + 274 * s, by + 40 * s), 16, INK)
@@ -803,7 +807,6 @@ func _draw_result() -> void:
 	var y := card.position.y
 	var points := _run.total()
 	var failed := _run.failed != ""
-	var ghost := _course.reference
 	if failed:
 		_chip(Vector2(x + 44 * s, y + 52 * s), "OOPS", BAD, true, 13)
 		_text(FONT_BOLD, "Failed", Vector2(x, y + 116 * s), 46, INK)
@@ -811,7 +814,7 @@ func _draw_result() -> void:
 	else:
 		_chip(Vector2(x + 52 * s, y + 52 * s), "CLEAR!", GOOD, true, 13)
 		_text(FONT_BOLD, "Nice drive!", Vector2(x, y + 116 * s), 46, INK)
-		_text(FONT, "%.1f s   ·   rival %.1f s" % [_run.t, ghost.t], Vector2(x, y + 152 * s), 17, INK_SOFT)
+		_text(FONT, "%.1f s   ·   rival %.1f s" % [_run.t, _course.target_time()], Vector2(x, y + 152 * s), 17, INK_SOFT)
 		var rank := PlannerCourse.Run.rank(points)
 		var rank_color: Color = {"S": Color(1.0, 0.72, 0.15), "A": Color(1.0, 0.5, 0.65), "B": ACCENT, "C": GOOD, "D": INK_SOFT}[rank]
 		var c := Vector2(card.end.x - 104 * s, y + 104 * s)
@@ -843,7 +846,7 @@ func _draw_result() -> void:
 	_text(FONT_BOLD, "total", Vector2(x, ry + 22 * s), 17, INK_SOFT)
 	_text(FONT_BOLD, "%d" % points, Vector2(card.end.x - 50 * s, ry + 32 * s), 48, INK, HORIZONTAL_ALIGNMENT_RIGHT)
 	if not failed:
-		var ghost_points := ghost.total()
+		var ghost_points := _course.rival_points
 		var beat := points > ghost_points
 		var verdict := "You beat the rival!" if beat else "Rival %d, so close!" % ghost_points
 		var vw := _text_width(FONT_BOLD, verdict, 15) + 26 * s

@@ -45,6 +45,7 @@ func _fit() -> void:
 
 func _input(event: InputEvent) -> void:
 	if _open:
+		_be_first()
 		if event.is_action_pressed("ui_cancel"):
 			_settle(false)
 			get_viewport().set_input_as_handled()
@@ -115,9 +116,7 @@ func _settle(open: bool) -> void:
 	_set_shown(true)
 	if open:
 		_game.open()
-		# Last in the tree: the first to get the input
-		var layer := get_parent()
-		layer.get_parent().move_child.call_deferred(layer, -1)
+		_be_first()
 	else:
 		_game.close()
 		_cover_viewer(false)
@@ -127,6 +126,14 @@ func _settle(open: bool) -> void:
 		_tween.tween_callback(_cover_viewer.bind(true))
 	else:
 		_tween.tween_callback(_set_shown.bind(false))
+
+# Makes the game's layer the last node of the tree (the first to get the input), again if the
+# viewer's scene was added after it (the game opened during the splash)
+func _be_first() -> void:
+	var layer := get_parent()
+	var root := layer.get_parent()
+	if layer.get_index() != root.get_child_count() - 1:
+		root.move_child.call_deferred(layer, -1)
 
 # Turns the viewer's 3D drawing off while the game covers it, and back as it was
 func _cover_viewer(covered: bool) -> void:
