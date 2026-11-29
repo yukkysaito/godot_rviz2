@@ -6,6 +6,9 @@ class_name GameSlide
 # closed by where it is and how fast it moves. It closes with its close button and with Esc.
 # While the game covers the view, the viewer's 3D view is not drawn (it is hidden anyway), so that
 # the game costs little; the viewer keeps receiving its data. Made by Game/MiniGame.gd.
+# While the game is open, its layer is the last node of the tree, so that it gets the input first
+# (before the viewer, whose menu takes swipes from the left edge): it hands the pointer's events to
+# the game itself and keeps them from the viewer.
 
 const EDGE := 24.0  # [px] from the right edge, where the swipe starts
 const DRAG_START := 10.0  # [px]
@@ -44,6 +47,10 @@ func _input(event: InputEvent) -> void:
 	if _open:
 		if event.is_action_pressed("ui_cancel"):
 			_settle(false)
+			get_viewport().set_input_as_handled()
+		elif event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag:
+			if event is InputEventMouse and _game.position.x == 0.0:
+				_game._gui_input(event)  # the game covers the view: its coordinates are the view's
 			get_viewport().set_input_as_handled()
 		return
 	var position := Vector2.ZERO
@@ -108,6 +115,9 @@ func _settle(open: bool) -> void:
 	_set_shown(true)
 	if open:
 		_game.open()
+		# Last in the tree: the first to get the input
+		var layer := get_parent()
+		layer.get_parent().move_child.call_deferred(layer, -1)
 	else:
 		_game.close()
 		_cover_viewer(false)
