@@ -91,6 +91,8 @@ func prepare() -> void:
 # Shown: back to the title, with the course kept
 func open() -> void:
 	prepare()
+	if _daily and _course.seed_value != _today():
+		_new_course()  # a new day since it was made
 	_state = State.TITLE
 	_pedaling = false
 	_keys = 0.0
@@ -105,14 +107,18 @@ func close() -> void:
 
 func _new_course() -> void:
 	if _daily:
-		var date := Time.get_date_dict_from_system()
-		var key: int = date.year * 10000 + date.month * 100 + date.day
-		_course = PlannerCourse.make(key, "Daily  %d/%02d/%02d" % [date.year, date.month, date.day])
+		var key := _today()
+		_course = PlannerCourse.make(key, "Daily  %d/%02d/%02d" % [key / 10000, key / 100 % 100, key % 100])
 	else:
 		var seed := randi() % 100000
 		_course = PlannerCourse.make(seed, "Course #%05d" % seed)
 	_run = _course.new_run()
 	_ghost_index = 0
+
+# The daily course's seed: today as YYYYMMDD
+static func _today() -> int:
+	var date := Time.get_date_dict_from_system()
+	return date.year * 10000 + date.month * 100 + date.day
 
 func _course_key() -> String:
 	return "daily_%d" % _course.seed_value if _daily else "course_%d" % _course.seed_value
@@ -175,6 +181,8 @@ func _on_event(event: String) -> void:
 			_message("Too close", WARN)
 		"speeding":
 			_message("Over the limit", WARN)
+		"yield":
+			_message("Let people cross first  −50", BAD)
 
 func _message(text: String, color: Color) -> void:
 	for m in _messages:
@@ -190,8 +198,15 @@ func _finish() -> void:
 	var key := _course_key()
 	if _run.failed == "" and points > float(_best.get_value("best", key, 0.0)):
 		_best.set_value("best", key, points)
-		_best.save(SAVE_FILE)
 		_new_best = true
+		# Saved: the daily courses' bests of the last month (a random course is not played again
+		# after the session)
+		if _daily:
+			var saved := ConfigFile.new()
+			for k in _best.get_section_keys("best"):
+				if k.begins_with("daily_") and int(k.trim_prefix("daily_")) >= _today() - 100:
+					saved.set_value("best", k, _best.get_value("best", k))
+			saved.save(SAVE_FILE)
 
 # --- Input ---
 

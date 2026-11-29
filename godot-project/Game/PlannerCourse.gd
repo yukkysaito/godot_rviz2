@@ -137,6 +137,13 @@ class Crosswalk:
 				return true
 		return false
 
+	# Someone crossing, or waiting at the curb to (started but not across yet)
+	func walking(t: float) -> bool:
+		for p in pedestrians:
+			if p.walking(t):
+				return true
+		return false
+
 # A car entering the ego's lane from a side road, driving its own schedule, then turning off
 class Car:
 	var times := PackedFloat32Array()  # sampled every SAMPLE, from its start
@@ -388,10 +395,12 @@ class Run:
 		for crosswalk in crosswalks:
 			if not crosswalk.triggered() and front() >= crosswalk.trigger:
 				crosswalk.start(t)
-			# A pedestrian does not step in front of a car close to the crosswalk and still moving:
-			# it waits (its crossing starts later)
+			# A pedestrian does not step in front of a moving car that could not stop for it without
+			# emergency braking, nor onto a car on the crosswalk: it waits (its crossing starts later)
 			var gap := crosswalk.s - front()
-			if gap > -crosswalk.width and gap < maxf(8.0, v * 1.5) and v > 1.0:
+			var on_it := front() > crosswalk.s and front() - EGO_LENGTH < crosswalk.s + crosswalk.width
+			var stopping := v * v / (2.0 * AEB_NEEDED) + v * 0.5
+			if on_it or (gap > 0.0 and gap < maxf(8.0, stopping) and v > 1.0):
 				for p in crosswalk.pedestrians:
 					if p.about_to_enter(t):
 						p.start += DT
@@ -418,6 +427,12 @@ class Run:
 			if fposmod(t, 1.0) < DT:
 				events.append("speeding")
 		safety = maxf(safety, 0.0)
+		# Not yielding: entering a crosswalk while someone is crossing it, or waiting at its curb
+		for crosswalk in crosswalks:
+			if prev_front < crosswalk.s and front() >= crosswalk.s and crosswalk.walking(t):
+				safety -= 50.0
+				events.append("yield")
+		safety = maxf(safety, 0.0)
 		# Failures
 		for light in course.lights:
 			if prev_front < light.s and front() >= light.s and light.state(t) == 2:
@@ -431,7 +446,8 @@ class Run:
 			return
 		# The end: stopped near the goal (or past it)
 		var error := front() - course.length
-		if v < 0.05 and error > -8.0:
+		var blocked := lead_gap(t, front()).x < -error + 3.0  # a car on the goal: wait for it
+		if v < 0.05 and error > -8.0 and not blocked:
 			stopped_for += DT
 			if stopped_for >= 0.4:
 				finished = true

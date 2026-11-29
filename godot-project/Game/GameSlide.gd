@@ -35,6 +35,10 @@ func _ready() -> void:
 	add_child(_game)
 	_game.close_requested.connect(func(): _settle(false))
 	resized.connect(_fit)
+	# The viewer's scene added after the game opened (during the splash) would get the input first
+	get_tree().root.child_entered_tree.connect(func(_node: Node):
+		if _open:
+			_be_first())
 	_fit()
 	_set_shown(false)
 
@@ -72,7 +76,10 @@ func _input(event: InputEvent) -> void:
 		return
 	match phase:
 		"press":
-			if _press or position.x < size.x - EDGE:
+			if position.x < size.x - EDGE:
+				return
+			if _press:
+				get_viewport().set_input_as_handled()  # the other copy of this press (touch / mouse)
 				return
 			_press = true
 			_dragging = false
