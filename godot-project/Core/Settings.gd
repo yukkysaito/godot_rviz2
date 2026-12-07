@@ -72,6 +72,11 @@ func _enter_tree() -> void:
 		_values["vehicle/profile"] = "res://3DViewer/Vehicle/%s/%s.tres" % [vehicle, vehicle]
 	_apply_display()
 
+func _ready() -> void:
+	# The window manager may change the window's state as it shows the window: GNOME's mutter on
+	# X11 drops the fullscreen state Godot asks for at start-up. Apply the mode again when it does.
+	get_window().size_changed.connect(_apply_window_mode)
+
 func get_value(key: String) -> Variant:
 	return _values.get(key)
 
@@ -163,15 +168,7 @@ func _save() -> void:
 # --- Display ---
 
 func _apply_display() -> void:
-	match str(get_value("display/window_mode")):
-		"maximized":
-			_set_window(DisplayServer.WINDOW_MODE_MAXIMIZED, false)
-		"borderless_maximized":
-			_set_window(DisplayServer.WINDOW_MODE_MAXIMIZED, true)
-		"fullscreen":
-			_set_window(DisplayServer.WINDOW_MODE_FULLSCREEN, false)
-		_:
-			_set_window(DisplayServer.WINDOW_MODE_WINDOWED, false)
+	_apply_window_mode()
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, bool(get_value("display/always_on_top")))
 
 	var viewport := get_viewport()
@@ -193,9 +190,21 @@ func _apply_display() -> void:
 		"msaa_8x":
 			viewport.msaa_3d = Viewport.MSAA_8X
 
+func _apply_window_mode() -> void:
+	match str(get_value("display/window_mode")):
+		"maximized":
+			_set_window(DisplayServer.WINDOW_MODE_MAXIMIZED, false)
+		"borderless_maximized":
+			_set_window(DisplayServer.WINDOW_MODE_MAXIMIZED, true)
+		"fullscreen":
+			_set_window(DisplayServer.WINDOW_MODE_FULLSCREEN, false)
+		_:
+			_set_window(DisplayServer.WINDOW_MODE_WINDOWED, false)
+
 func _set_window(mode: DisplayServer.WindowMode, borderless: bool) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, borderless)
+	if DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_BORDERLESS) != borderless:
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, borderless)
 	if DisplayServer.window_get_mode() != mode:
 		DisplayServer.window_set_mode(mode)
