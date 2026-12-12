@@ -39,7 +39,7 @@ find_package(autoware_lanelet2_extension REQUIRED)
 find_package(lanelet2_core REQUIRED)
 find_package(lanelet2_io REQUIRED)
 find_package(Eigen3 REQUIRED)
-list(APPEND CMAKE_MODULE_PATH /usr/share/cmake/geographiclib)  # FindGeographicLib.cmake (libgeographic-dev)
+list(APPEND CMAKE_MODULE_PATH /usr/share/cmake/geographiclib)  # FindGeographicLib.cmake (libgeographiclib-dev)
 find_package(GeographicLib REQUIRED)
 
 file(GLOB SOURCES CONFIGURE_DEPENDS src/*.cpp)
