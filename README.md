@@ -1,4 +1,4 @@
-# godot_rviz2 (ROS2 humble)
+# godot_rviz2 (ROS 2 Jazzy)
 
 [![](https://github.com/user-attachments/assets/437755d1-6c20-449f-8da2-0ba3e8c42669)](https://youtu.be/mqZM1AkbA5A?si=EQV2JB2tUFsGdfVd)
 
@@ -6,7 +6,7 @@ A 3D viewer for [Autoware](https://github.com/autowarefoundation/autoware) made 
 
 ## Environment
 
-- Ubuntu 22.04, ROS 2 Humble
+- Ubuntu 24.04, ROS 2 Jazzy
 - A GPU with Vulkan
 - Autoware (step 1 in How to use)
 - Internet connection (optional): the mini map shows OpenStreetMap tiles when online, and the vector map otherwise
@@ -19,7 +19,7 @@ A 3D viewer for [Autoware](https://github.com/autowarefoundation/autoware) made 
    1. Install GeographicLib, used to place the map on OpenStreetMap (usually installed with Autoware).
 
       ```bash
-      sudo apt-get install libgeographic-dev
+      sudo apt-get install libgeographiclib-dev
       ```
 
    1. Clone godot_rviz2 with its submodule, [godot-cpp](https://github.com/godotengine/godot-cpp) (the C++ bindings the extension is built with). In a clone without it, run `git submodule update --init`.
