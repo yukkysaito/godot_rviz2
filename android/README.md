@@ -153,6 +153,38 @@ Do not distribute that APK publicly. Run the normal preparation afterwards
 to reset the generated addon. Multicast discovery is enabled by default for
 Ethernet. An additional peer does not bypass routing or firewall restrictions.
 
+### Cyclone DDS settings
+
+The [Autoware DDS guide](https://autowarefoundation.github.io/autoware-documentation/main/installation/additional-settings-for-developers/network-configuration/dds-settings/)
+describes Linux kernel tuning and a loopback profile for local development.
+Binding to `lo` prevents discovery across Ethernet. The Android
+[profile generator](vehicle_dds.py) selects the tablet interface by address.
+
+| Setting | Autoware Linux example | Android Ethernet profile |
+| --- | --- | --- |
+| Network interface | `lo` | Tablet IPv4 address |
+| AllowMulticast | `default` | `default` |
+| MaxMessageSize | `65500B` | `1400B` |
+| SocketReceiveBufferSize | `min="10MB"` | `max="10MB"` |
+| WhcHigh | `500kB` | `500kB` |
+
+Android avoids requiring a 10 MB minimum receive buffer. The OS can grant
+less. The smaller outgoing message size does not limit incoming datagrams
+from other participants. The Linux settings for `net.core.rmem_max`,
+`net.ipv4.ipfrag_time` and `net.ipv4.ipfrag_high_thresh` are host settings.
+The app does not change them.
+
+Preview the complete profile without a device using documentation-only
+addresses and an example domain. The third argument adds a discovery peer.
+
+```bash
+python3 android/vehicle_dds.py 192.0.2.1 3 192.0.2.2
+```
+
+For deployment, use the tablet's assigned address and the same domain ID as
+the publishers. Omit the peer for multicast-only discovery. Keep deployment
+values local. No ECU configuration changes are required by the viewer.
+
 ## Current scope
 
 The Android ROS build compiles the desktop VectorMap, MapProjection, EgoPose,
