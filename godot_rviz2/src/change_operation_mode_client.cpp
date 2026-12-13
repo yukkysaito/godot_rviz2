@@ -33,8 +33,20 @@ bool OperationModeChanger::create_client(const String & service_name)
     return false;
   }
 
+#ifdef __ANDROID__
+  auto node = mobile::subscription_node.lock();
+  if (!node) return false;
+  try {
+    client_ = node->create_client<autoware_adapi_v1_msgs::srv::ChangeOperationMode>(
+      to_std(service_name));
+  } catch (const std::exception & e) {
+    UtilityFunctions::printerr(e.what());
+    return false;
+  }
+#else
   client_ = GodotRviz2::get_instance().create_client<autoware_adapi_v1_msgs::srv::ChangeOperationMode>(
     to_std(service_name));
+#endif
   return static_cast<bool>(client_);
 }
 

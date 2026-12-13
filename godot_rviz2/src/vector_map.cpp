@@ -16,10 +16,17 @@
 
 #include "vector_map.hpp"
 
+#ifdef __ANDROID__
+#include "map_queries.hpp"
+#include <godot_cpp/variant/utility_functions.hpp>
+namespace map_queries = mobile::map_queries;
+#else
 #include "autoware_lanelet2_extension/utility/query.hpp"
+namespace map_queries = lanelet::utils::query;
+#endif
 #include "lanelet2_core/LaneletMap.h"
 #include "lanelet2_io/io_handlers/Serialize.h"
-#include "util.hpp"
+#include "object_geometry.hpp"
 
 #include <mapbox/earcut.hpp>
 
@@ -368,7 +375,8 @@ bool VectorMap::start_build(const Array & layers, double tile_size)
     Dictionary result;
     Dictionary layer_vertices;
     triangulation_failures_ = 0;
-    if (decode(*msg)) {
+    if (!decode(*msg)) return Dictionary();
+    {
       for (int i = 0; i < layers.size(); ++i) {
         const Dictionary layer = layers[i];
         LayerGeometry geometry;
@@ -389,7 +397,17 @@ bool VectorMap::start_build(const Array & layers, double tile_size)
 
 bool VectorMap::is_build_done() { return build_task_.is_done(); }
 
-Dictionary VectorMap::take_build_result() { return build_task_.take(); }
+Dictionary VectorMap::take_build_result()
+{
+  Dictionary result = build_task_.take();
+  if (!result.is_empty()) {
+    last_build_ = result;
+#ifdef __ANDROID__
+    UtilityFunctions::print("Lanelet2 loaded: ", int64_t(lanelet_map_->laneletLayer.size()));
+#endif
+  }
+  return last_build_;
+}
 
 PackedVector3Array VectorMap::get_centerline(const PackedInt64Array & lanelet_ids)
 {
@@ -633,10 +651,22 @@ static void read_lanelet_map(
 bool VectorMap::decode(const autoware_map_msgs::msg::LaneletMapBin & msg)
 {
   try {
-    read_lanelet_map(msg, *lanelet_map_);
+#ifdef __ANDROID__
+    register_map_rules();
+    if (msg.header.frame_id != kMapFrame) throw std::runtime_error("Expected LaneletMapBin in map frame");
+    if (msg.data.size() > 64 * 1024 * 1024) throw std::runtime_error("Oversized LaneletMapBin");
+#endif
+    if (msg.data.empty()) throw std::runtime_error("Invalid LaneletMapBin size");
+    auto candidate = std::make_shared<lanelet::LaneletMap>();
+    read_lanelet_map(msg, *candidate);
+    if (candidate->pointLayer.empty() || candidate->laneletLayer.empty())
+      throw std::runtime_error("Empty lanelet map");
+    lanelet_map_ = std::move(candidate);
   } catch (const std::exception & e) {  // e.g. a truncated message
     RCLCPP_ERROR(rclcpp::get_logger("godot_rviz2"), "Cannot decode the vector map: %s", e.what());
-    lanelet_map_ = std::make_shared<lanelet::LaneletMap>();
+#ifdef __ANDROID__
+    UtilityFunctions::printerr(e.what());
+#endif
     return false;
   }
   // The origin of the view, if this is the first map: the viewer frame, or where it would be
@@ -647,7 +677,7 @@ bool VectorMap::decode(const autoware_map_msgs::msg::LaneletMapBin & msg)
     return Eigen::Vector3d(sum / double(count));
   });
   // lanelet
-  all_lanelets_ = lanelet::utils::query::laneletLayer(lanelet_map_);
+  all_lanelets_ = map_queries::laneletLayer(lanelet_map_);
   road_lanelets_ = lanelet_utils::get_lanelets(lanelet_map_, lanelet::AttributeValueString::Road);
   shoulder_lanelets_ = lanelet_utils::get_lanelets(lanelet_map_, "road_shoulder");
   crosswalk_lanelets_ =
@@ -657,7 +687,7 @@ bool VectorMap::decode(const autoware_map_msgs::msg::LaneletMapBin & msg)
 
   // line string
   pedestrian_markings_ = lanelet_utils::get_linestrings(lanelet_map_, "pedestrian_marking");
-  stop_lines_ = lanelet::utils::query::stopLinesLanelets(road_lanelets_);
+  stop_lines_ = map_queries::stopLinesLanelets(road_lanelets_);
   curbstones_ = lanelet_utils::get_linestrings(lanelet_map_, "curbstone");
   parking_spaces_ = lanelet_utils::get_linestrings(lanelet_map_, "parking_space");
 
@@ -672,7 +702,7 @@ bool VectorMap::decode(const autoware_map_msgs::msg::LaneletMapBin & msg)
   obstacle_polygons_ = lanelet_utils::get_polygons(lanelet_map_, "obstacle");
 
   // traffic light
-  traffic_lights_ = lanelet::utils::query::autowareTrafficLights(all_lanelets_);
+  traffic_lights_ = map_queries::autowareTrafficLights(all_lanelets_);
 
   return true;
 }

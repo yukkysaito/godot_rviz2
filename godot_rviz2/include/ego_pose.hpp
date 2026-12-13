@@ -16,12 +16,17 @@
 
 #pragma once
 #include "godot_api.hpp"
+#ifdef __ANDROID__
+#include "transforms.hpp"
+#include "view_frame.hpp"
+#else
 #include "godot_rviz2.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "util.hpp"
 
 #include <tf2_ros/buffer.h>
 #include <tf2_ros/transform_listener.h>
+#endif
 
 /**
  * @class EgoPose
@@ -46,10 +51,7 @@ public:
    */
   Vector3 get_ego_position()
   {
-    // Access the shared TF2 buffer from the singleton instance of GodotRviz2
-    const auto tf_buffer = GodotRviz2::get_instance().get_tf_buffer();
-    // Retrieve the transformation from base_link to map frame
-    const auto transform = get_transform(*tf_buffer, "base_link", kMapFrame, rclcpp::Time(0));
+    const auto transform = ego_transform();
     // Return a default Vector3 if no transformation is found
     if (!transform) return Vector3(0, 0, 0);
 
@@ -64,16 +66,24 @@ public:
    */
   Vector3 get_ego_rotation()
   {
-    // Access the shared TF2 buffer from the singleton instance of GodotRviz2
-    const auto tf_buffer = GodotRviz2::get_instance().get_tf_buffer();
-    // Retrieve the transformation from base_link to map frame
-    const auto transform = get_transform(*tf_buffer, "base_link", kMapFrame, rclcpp::Time(0));
+    const auto transform = ego_transform();
     // Return a default Vector3 if no transformation is found
     if (!transform) return Vector3(0, 0, 0);
 
     // The rotation as Godot Euler angles
     const auto & rotation = transform.value().rotation;
     return ros2_to_godot_rotation(rotation.x, rotation.y, rotation.z, rotation.w);
+  }
+
+private:
+  static std::optional<geometry_msgs::msg::Transform> ego_transform()
+  {
+#ifdef __ANDROID__
+    return mobile::lookup("base_link", kMapFrame);
+#else
+    const auto buffer = GodotRviz2::get_instance().get_tf_buffer();
+    return get_transform(*buffer, "base_link", kMapFrame, rclcpp::Time(0));
+#endif
   }
 
 protected:

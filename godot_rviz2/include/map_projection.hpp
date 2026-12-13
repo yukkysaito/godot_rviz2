@@ -18,6 +18,7 @@
 
 #include "godot_api.hpp"
 #include "topic_subscriber.hpp"
+#include "map_coordinates.hpp"
 
 #include "autoware_map_msgs/msg/map_projector_info.hpp"
 
@@ -69,17 +70,7 @@ protected:
   static void _bind_methods();
 
 private:
-  // Origin of the map frame in its UTM zone, or in the transverse Mercator projection
-  struct Origin
-  {
-    std::string type;
-    int zone = 0;
-    bool northp = true;
-    double easting = 0.0;
-    double northing = 0.0;
-    double central_meridian = 0.0;
-    double scale_factor = 1.0;
-  };
+  using Origin = map_coordinates::Origin;
   std::optional<Origin> origin_;
   int64_t revision_ = 0;
   bool view_origin_set_ = false;  // map_origin::is_set() at the last revision

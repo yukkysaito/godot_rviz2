@@ -16,7 +16,9 @@
 
 #include "pointcloud.hpp"
 
+#ifndef __ANDROID__
 #include "util.hpp"
+#endif
 
 #include "sensor_msgs/msg/point_field.hpp"
 
@@ -45,6 +47,10 @@ public:
     off_z_(float_field_offset(msg, "z"))
   {
     if (off_x_ < 0 || off_y_ < 0 || off_z_ < 0) return;
+    if (msg.is_bigendian || msg.point_step < sizeof(float) ||
+        static_cast<size_t>(std::max({off_x_, off_y_, off_z_})) > msg.point_step - sizeof(float) ||
+        uint64_t(msg.width) * msg.point_step > msg.row_step ||
+        uint64_t(msg.height) * msg.row_step > msg.data.size()) return;
     const size_t points = static_cast<size_t>(msg.width) * msg.height;
     if (points == 0) return;
     // The data must hold the last point too
@@ -111,6 +117,13 @@ void PointCloud::_bind_methods()
 static std::optional<Eigen::Isometry3d> lookup_cloud_transform(
   const sensor_msgs::msg::PointCloud2 & cloud, const std::string & target_frame)
 {
+#ifdef __ANDROID__
+  const auto found = mobile::lookup(cloud.header.frame_id, target_frame, cloud.header.stamp);
+  if (!found) return std::nullopt;
+  const auto & t = found->translation;
+  const auto & q = found->rotation;
+  return Eigen::Translation3d(t.x, t.y, t.z) * Eigen::Quaterniond(q.w, q.x, q.y, q.z);
+#else
   rclcpp::Clock clock{RCL_ROS_TIME};
   const auto tf_buffer = GodotRviz2::get_instance().get_tf_buffer();
   try {
@@ -125,6 +138,7 @@ static std::optional<Eigen::Isometry3d> lookup_cloud_transform(
     RCLCPP_WARN_THROTTLE(rclcpp::get_logger("godot_rviz2"), clock, 5000, "%s", ex.what());
     return std::nullopt;
   }
+#endif
 }
 
 int64_t PointCloud::get_point_count()
@@ -407,6 +421,13 @@ bool PointCloud::start_tiles(
   const String & frame_id, const PackedFloat64Array & voxel_sizes, double tile_size,
   const Vector3 & origin)
 {
+#if defined(__ANDROID__) && defined(WITH_LANELET)
+  // A cloud received before the vector map must use the same origin.
+  if (!map_origin::is_set()) {
+    const auto node = mobile::subscription_node.lock();
+    if (node && node->count_publishers("/map/vector_map") > 0) return false;
+  }
+#endif
   if (tiles_task_.is_running()) return false;
   const auto last_msg = get_last_msg();
   if (!last_msg) return false;

@@ -16,9 +16,16 @@
 
 #pragma once
 
+#ifdef __ANDROID__
+#include "android_subscriptions.hpp"
+#include "view_frame.hpp"
+#define RVIZ_SUBSCRIBE mobile::subscribe
+#else
 #include "godot_rviz2.hpp"
 #include "rclcpp/qos.hpp"
 #include "util.hpp"
+#define RVIZ_SUBSCRIBE GodotRviz2::get_instance().create_subscription
+#endif
 
 #include <cstdint>
 #include <memory>
@@ -86,31 +93,31 @@ private:
 // A macro instead of a template base class because template classes cannot be registered with
 // ClassDB (https://godotengine.org/qa/136574/how-to-implement-object-using-template-class).
 // Messages are received on the ROS executor thread (see GodotRviz2) and read on the main thread.
-#define TOPIC_SUBSCRIBER(CLASS, TYPE)                                                             \
-private:                                                                                          \
-  using ConstSharedPtr = typename TYPE::ConstSharedPtr;                                           \
-  std::shared_ptr<LatestMessage<TYPE>> latest_ = std::make_shared<LatestMessage<TYPE>>();         \
-  typename rclcpp::Subscription<TYPE>::SharedPtr subscription_;                                   \
-                                                                                                  \
-  std::optional<ConstSharedPtr> get_last_msg() { return latest_->get(); }                         \
-  void release_last_msg() { latest_->release(); }                                                 \
-                                                                                                  \
-public:                                                                                           \
-  bool has_new() { return latest_->has_new(); }                                                   \
-  void set_old() { latest_->set_old(); }                                                          \
-  /* Number of publishers matched to the subscription (0 before subscribe()) */                   \
-  int64_t get_publisher_count()                                                                   \
-  {                                                                                               \
-    return subscription_ ? static_cast<int64_t>(subscription_->get_publisher_count()) : 0;        \
-  }                                                                                               \
-                                                                                                  \
-  void subscribe(const String & topic, const bool transient_local = false)                        \
-  {                                                                                               \
-    rclcpp::QoS qos = rclcpp::SensorDataQoS().keep_last(1);                                       \
-    if (transient_local) qos = rclcpp::QoS{1}.transient_local();                                  \
-    auto latest = latest_;                                                                        \
-    subscription_ = GodotRviz2::get_instance().create_subscription<TYPE>(                         \
-      to_std(topic), qos, [latest](const ConstSharedPtr msg) { latest->set(msg); });              \
+#define TOPIC_SUBSCRIBER(CLASS, TYPE)                                                      \
+private:                                                                                   \
+  using ConstSharedPtr = typename TYPE::ConstSharedPtr;                                    \
+  std::shared_ptr<LatestMessage<TYPE>> latest_ = std::make_shared<LatestMessage<TYPE>>();  \
+  typename rclcpp::Subscription<TYPE>::SharedPtr subscription_;                            \
+                                                                                           \
+  std::optional<ConstSharedPtr> get_last_msg() { return latest_->get(); }                  \
+  void release_last_msg() { latest_->release(); }                                          \
+                                                                                           \
+public:                                                                                    \
+  bool has_new() { return latest_->has_new(); }                                            \
+  void set_old() { latest_->set_old(); }                                                   \
+  /* Number of publishers matched to the subscription (0 before subscribe()) */            \
+  int64_t get_publisher_count()                                                            \
+  {                                                                                        \
+    return subscription_ ? static_cast<int64_t>(subscription_->get_publisher_count()) : 0; \
+  }                                                                                        \
+                                                                                           \
+  void subscribe(const String & topic, const bool transient_local = false)                 \
+  {                                                                                        \
+    rclcpp::QoS qos = rclcpp::SensorDataQoS().keep_last(1);                                \
+    if (transient_local) qos = rclcpp::QoS{1}.transient_local();                           \
+    auto latest = latest_;                                                                 \
+    subscription_ = RVIZ_SUBSCRIBE<TYPE>(                                                  \
+      to_std(topic), qos, [latest](const ConstSharedPtr msg) { latest->set(msg); });       \
   }
 
 #define TOPIC_SUBSCRIBER_BIND_METHODS(TYPE)                      \

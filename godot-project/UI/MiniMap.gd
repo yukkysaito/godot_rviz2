@@ -294,6 +294,10 @@ func _draw_goal_direction(goal: Vector2, s: float) -> void:
 
 # Arrow of the vehicle, pointing along `heading` (on the map, 0: to the right)
 func _draw_ego(at: Vector2, heading: float, s: float) -> void:
+	# A new pose can arrive before the next map update. Skip offscreen arrows
+	# whose vertices can lose precision far from the current view.
+	if s <= 0.0 or not Rect2(Vector2.ZERO, size).grow(15 * s).has_point(at):
+		return
 	var forward := Vector2.from_angle(heading)
 	var side := forward.orthogonal()
 	var points := PackedVector2Array([

@@ -77,6 +77,6 @@ set_target_properties(${PROJECT_NAME} PROPERTIES
   OUTPUT_NAME "${PROJECT_NAME}.linux.${GODOT_ARCH}"
   LIBRARY_OUTPUT_DIRECTORY "${GODOT_ADDON_DIR}/bin"
   SKIP_BUILD_RPATH ON)
-configure_file(godot_rviz2.gdextension.in "${GODOT_ADDON_DIR}/godot_rviz2.gdextension" @ONLY)
+include(configure_extension.cmake)
 
 ament_package()

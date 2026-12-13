@@ -27,7 +27,10 @@ void fragment() {
 	float d = length(world.xz - ego_center.xz);
 	float near = 1.0 - smoothstep(glow_radius * 0.25, glow_radius, d);
 	ALBEDO = night ? night_albedo : vec3(0.0);
-	EMISSION = mix(color, near_color, near);
+	vec3 road = mix(color, near_color, near);
+	// Compatibility outputs sRGB directly. Forward+ keeps the linear material color.
+	EMISSION = OUTPUT_IS_SRGB ? mix(12.92 * road, 1.055 * pow(road, vec3(1.0 / 2.4)) - 0.055,
+		step(vec3(0.0031308), road)) : road;
 	ROUGHNESS = 1.0;
 	SPECULAR = night ? 0.5 : 0.0;  // as the default material at night (the head beam shines on it)
 	ALPHA = 1.0;  // stays in the transparent pass like before (drawn under the markings)
@@ -35,5 +38,6 @@ void fragment() {
 	vec3 ray = normalize(world - CAMERA_POSITION_WORLD);
 	vec3 lowered = world + ray * (depth_lowering / max(-ray.y, 0.02));
 	vec4 clip = PROJECTION_MATRIX * VIEW_MATRIX * vec4(lowered, 1.0);
-	DEPTH = clip.z / clip.w;
+	// Compatibility uses OpenGL clip depth is [-1, 1]. DEPTH takes window coordinates.
+	DEPTH = CLIP_SPACE_FAR == -1.0 ? 0.5 * (clip.z / clip.w + 1.0) : clip.z / clip.w;
 }

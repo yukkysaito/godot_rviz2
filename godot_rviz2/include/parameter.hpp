@@ -17,8 +17,6 @@
 #pragma once
 
 #include "godot_api.hpp"
-#include "godot_rviz2.hpp"
-#include "util.hpp"
 
 class Parameter : public RefCounted
 {
@@ -27,7 +25,6 @@ class Parameter : public RefCounted
 protected:
   static void _bind_methods();
 
-private:
 public:
   bool has_parameter(const String & name);
   double get_double_value(const String & name);

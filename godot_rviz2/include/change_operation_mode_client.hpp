@@ -17,8 +17,12 @@
 #pragma once
 
 #include "godot_api.hpp"
+#ifdef __ANDROID__
+#include "android_subscriptions.hpp"
+#else
 #include "godot_rviz2.hpp"
 #include "util.hpp"
+#endif
 
 #include "autoware_adapi_v1_msgs/srv/change_operation_mode.hpp"
 

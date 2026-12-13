@@ -1,0 +1,113 @@
+repositories:
+  ament_cmake:
+    type: git
+    url: https://github.com/ament/ament_cmake.git
+    version: 5629b84f8844ebdc6fb58a712543a1a0c69796d0
+  ament_cmake_ros:
+    type: git
+    url: https://github.com/ros2/ament_cmake_ros.git
+    version: 8ca65783d089348f9138574fb1eff4e20026eea5
+  ament_index:
+    type: git
+    url: https://github.com/ament/ament_index.git
+    version: ae673e815cae9413cfbf4cab6e91a9c1c73c84ef
+  ament_lint:
+    type: git
+    url: https://github.com/ament/ament_lint.git
+    version: a8b535a6d073233fc95b87c3ac4bcb1913a3b046
+  ament_package:
+    type: git
+    url: https://github.com/ament/ament_package.git
+    version: 3c8a92b4dda05be83f6e8e879c70f219180e1384
+  common_interfaces:
+    type: git
+    url: https://github.com/ros2/common_interfaces.git
+    version: 08434490d3e4abd37ccc5462cdde69b88853b5b8
+  cyclonedds:
+    type: git
+    url: https://github.com/eclipse-cyclonedds/cyclonedds.git
+    version: 7a186a0178062b1eec769ad572f750b2e85c2164
+  libstatistics_collector:
+    type: git
+    url: https://github.com/ros-tooling/libstatistics_collector.git
+    version: 2f38291b9b36fea21467309d1ab83f022b65eaf7
+  libyaml_vendor:
+    type: git
+    url: https://github.com/ros2/libyaml_vendor.git
+    version: 239f695ceaa0820255f3d0fe02ec8c2bd41b8e78
+  mimick_vendor:
+    type: git
+    url: https://github.com/ros2/mimick_vendor.git
+    version: 39ec45b347721c8c90c0e31450e91c00fb0ec856
+  osrf_testing_tools_cpp:
+    type: git
+    url: https://github.com/osrf/osrf_testing_tools_cpp.git
+    version: aa5d4bbc488640e4b4a0d87f89b6bb27116ac9b9
+  rcl:
+    type: git
+    url: https://github.com/ros2/rcl.git
+    version: afa9ce7b33e1b7ba7bd4e3a2e09bd98d388616de
+  rcl_interfaces:
+    type: git
+    url: https://github.com/ros2/rcl_interfaces.git
+    version: 82776fc9068d1e0cd4af11c2e2700195994b2eb1
+  rcl_logging:
+    type: git
+    url: https://github.com/ros2/rcl_logging.git
+    version: 5bab8cf7a19c466de77aee35fa55778298563c57
+  rcl_logging_android:
+    type: git
+    url: https://github.com/sloretz/rcl_logging_android.git
+    version: aefca9940157ef8b9a4b20590e5b732de03d6dcb
+  rclcpp:
+    type: git
+    url: https://github.com/ros2/rclcpp.git
+    version: b54525b36c4afc75c33193ed81f092c23075d541
+  rcpputils:
+    type: git
+    url: https://github.com/ros2/rcpputils.git
+    version: ddb3f310870e1cd5395396ca36101075420ba8ba
+  rcutils:
+    type: git
+    url: https://github.com/ros2/rcutils.git
+    version: 74e4cea2da434acfac57051898fe2f9c0937ba8a
+  rmw:
+    type: git
+    url: https://github.com/ros2/rmw.git
+    version: 566d17a97e87bc5336ce33fb025ce8e952a3326a
+  rmw_cyclonedds:
+    type: git
+    url: https://github.com/ros2/rmw_cyclonedds.git
+    version: ce68addcc5c239bf30bfcde74c6b3b41672fb1c3
+  rmw_dds_common:
+    type: git
+    url: https://github.com/ros2/rmw_dds_common.git
+    version: e26ba1079886c5598614172db0b27526aa6af07d
+  rmw_implementation:
+    type: git
+    url: https://github.com/ros2/rmw_implementation.git
+    version: a0f867e8787cc522300e6971013c423ca59c0059
+  ros2_tracing:
+    type: git
+    url: https://github.com/ros2/ros2_tracing.git
+    version: 3c159b382d2d565e26eaa91e39c9ec06a5c6fe88
+  rosidl:
+    type: git
+    url: https://github.com/ros2/rosidl.git
+    version: 02a3de88b75af9c8d4efe167db4b14504e81cb90
+  rosidl_defaults:
+    type: git
+    url: https://github.com/ros2/rosidl_defaults.git
+    version: 8266f1c0f062d405595570209cfb0ed3f71684ae
+  rosidl_typesupport:
+    type: git
+    url: https://github.com/ros2/rosidl_typesupport.git
+    version: 94c7b6d6db353cf26adc22cb7023833fd6cd18a1
+  test_interface_files:
+    type: git
+    url: https://github.com/ros2/test_interface_files.git
+    version: a0c8f5e338490ddf8b98238dce35c06810115e8b
+  unique_identifier_msgs:
+    type: git
+    url: https://github.com/ros2/unique_identifier_msgs.git
+    version: 27767cefcf8a80da44641dc208c57722c28aa11c

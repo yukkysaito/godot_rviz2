@@ -5,3 +5,9 @@
 /install/
 /log/
 /godot-project/addons/godot_rviz2/
+/.android/
+/artifacts/
+
+# Local device profiles and generated verification captures
+/android/*.local.*
+/android/results/*/*.png

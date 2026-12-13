@@ -142,6 +142,7 @@ private:
   mutable size_t triangulation_failures_ = 0;
 
   // Declared last: waits for a running build (which uses the members above) on destruction
+  Dictionary last_build_;  // Preserve displayed geometry when a replacement fails to decode.
   AsyncTask<Dictionary> build_task_;
 
   bool decode(const autoware_map_msgs::msg::LaneletMapBin & msg);

@@ -16,13 +16,9 @@
 
 #include "dynamic_objects.hpp"
 
-#include <tf2_ros/buffer.h>
-#include <tf2_ros/transform_listener.h>
+#include "object_geometry.hpp"
 
 #include <string>
-#define EIGEN_MPL2_ONLY
-#include <eigen3/Eigen/Core>
-#include <eigen3/Eigen/Geometry>
 
 using Label = autoware_perception_msgs::msg::ObjectClassification;
 

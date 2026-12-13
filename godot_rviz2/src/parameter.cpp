@@ -16,7 +16,21 @@
 
 #include "parameter.hpp"
 
-#include <string>
+#include "view_frame.hpp"
+#ifdef __ANDROID__
+#include "android_subscriptions.hpp"
+#else
+#include "godot_rviz2.hpp"
+#endif
+
+static std::shared_ptr<rclcpp::Node> parameter_node()
+{
+#ifdef __ANDROID__
+  return mobile::subscription_node.lock();
+#else
+  return GodotRviz2::get_instance().get_node();
+#endif
+}
 
 void Parameter::_bind_methods()
 {
@@ -26,10 +40,16 @@ void Parameter::_bind_methods()
 
 bool Parameter::has_parameter(const String & name)
 {
-  return GodotRviz2::get_instance().get_node()->has_parameter(to_std(name));
+  const auto node = parameter_node();
+  return node && node->has_parameter(to_std(name));
 }
 
 double Parameter::get_double_value(const String & name)
 {
-  return GodotRviz2::get_instance().get_node()->get_parameter(to_std(name)).get_value<double>();
+  const auto node = parameter_node();
+  rclcpp::Parameter value;
+  if (!node || !node->get_parameter(to_std(name), value) ||
+      value.get_type() != rclcpp::ParameterType::PARAMETER_DOUBLE)
+    return 0.0;
+  return value.as_double();
 }

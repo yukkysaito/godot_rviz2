@@ -1,0 +1,15 @@
+<CycloneDDS>
+  <Domain>
+    <General>
+      <Interfaces>
+        <NetworkInterface autodetermine="true"/>
+        <NetworkInterface name="lo"/>
+      </Interfaces>
+      <AllowMulticast>false</AllowMulticast>
+    </General>
+    <Discovery>
+      <ParticipantIndex>1</ParticipantIndex>
+      <Peers><Peer address="127.0.0.1:21660"/></Peers>
+    </Discovery>
+  </Domain>
+</CycloneDDS>

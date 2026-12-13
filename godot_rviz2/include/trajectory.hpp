@@ -51,6 +51,9 @@ protected:
   static void _bind_methods();
 
 private:
+#ifdef __ANDROID__
+  bool logged_ = false;
+#endif
   /**
    * @brief Creates a dictionary representing a point in the trajectory.
    *

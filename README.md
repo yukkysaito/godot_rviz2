@@ -152,3 +152,7 @@ The game is self-contained in `godot-project/Game/`. To remove it, delete that f
 - fonts: [Barlow](https://github.com/jpt/barlow) (SIL Open Font License, `godot-project/UI/Fonts/OFL.txt`) and [Source Code Pro](https://github.com/adobe-fonts/source-code-pro)
 - mini map tiles: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors
 - [vehicle 3D model](https://github.com/tier4/AWSIM/tree/v1.0.1/Assets/AWSIM/Models/Vehicles/Lexus%20RX450h%202015)
+
+## Android
+
+See the [Android native build and emulator guide](android/README.md) and [validation results](android/RESULTS.md).

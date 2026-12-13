@@ -16,12 +16,12 @@
 
 #include "trajectory.hpp"
 
-#include "util.hpp"
+#include "view_frame.hpp"
 
 #include <string>
 #define EIGEN_MPL2_ONLY
-#include <eigen3/Eigen/Core>
-#include <eigen3/Eigen/Geometry>
+#include <Eigen/Core>
+#include <Eigen/Geometry>
 
 /**
  * @brief Binds methods of Trajectory class to the Godot system.
@@ -53,7 +53,9 @@ Array Trajectory::get_trajectory_triangle_strip(const float width)
   // If no message is found, return the empty array
   if (!last_msg) return triangle_strip;
 
-  const ViewFrame view(last_msg.value()->header.frame_id);
+  const auto & frame = last_msg.value()->header.frame_id;
+  if (!frame.empty() && frame != kMapFrame) return triangle_strip;
+  const ViewFrame view(frame);
   // Iterate over each point in the trajectory message
   for (const auto & point : last_msg.value()->points) {
     // Extract pose information from the point
@@ -69,5 +71,11 @@ Array Trajectory::get_trajectory_triangle_strip(const float width)
       quat, position, (width / 2.0), point.longitudinal_velocity_mps));
   }
 
+#ifdef __ANDROID__
+  if (!triangle_strip.is_empty() && !logged_) {
+    UtilityFunctions::print("Trajectory received");
+    logged_ = true;
+  }
+#endif
   return triangle_strip;
 }
