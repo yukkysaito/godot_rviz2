@@ -133,7 +133,7 @@ func _start() -> void:
 	_state = State.COUNTDOWN
 
 func _process(delta: float) -> void:
-	_s = size.y / 1080.0
+	_s = _scale()
 	match _state:
 		State.COUNTDOWN:
 			_countdown -= delta
@@ -341,7 +341,7 @@ func _visible(s_world: float, margin: float = 10.0) -> bool:
 func _draw() -> void:
 	if _course == null:
 		return
-	_s = size.y / 1080.0
+	_s = _scale()
 	_buttons.clear()
 	_draw_road()
 	_draw_traffic()
@@ -366,7 +366,7 @@ const BLOCK := 36.0  # [m] the town is made in blocks along the road, each from 
 func _update_town() -> void:
 	if _course == null:
 		return
-	_s = size.y / 1080.0
+	_s = _scale()
 	var key := Vector3(size.x, size.y, _course.seed_value)
 	if key != _blocks_for:
 		for node in _blocks.values():
@@ -660,6 +660,15 @@ func _draw_planned_path(ppm: float) -> void:
 
 # --- HUD ---
 
+## The drawing scale: for a 1080 px high view, and no wider than a narrow (portrait) view allows,
+## so that the cards fit side by side
+func _scale() -> float:
+	return minf(size.y / 1080.0, size.x / 760.0)
+
+## A portrait view: the badge and the progress go under the cards instead of between them
+func _narrow() -> bool:
+	return size.x < 1200.0 * _s
+
 func _draw_hud() -> void:
 	var s := _s
 	# The speed card
@@ -679,8 +688,11 @@ func _draw_hud() -> void:
 	_rounded(Rect2(minf(mid, ax), bar.position.y, maxf(absf(ax - mid), 2.0), bar.size.y), a_color, NONE, 5 * s)
 	draw_line(Vector2(mid, bar.position.y - 4 * s), Vector2(mid, bar.end.y + 4 * s), Color(INK, 0.4), 2.0 * s)
 	# The badge (a simulation), the progress with the ghost, the course and the time
-	_chip(Vector2(size.x * 0.5, 34 * s), "MINI GAME  ·  SIMULATION", WARN, true, 13)
-	var track := Rect2(Vector2(size.x * 0.33, 74 * s), Vector2(size.x * 0.34, 10 * s))
+	var below := 196.0 * s if _narrow() else 0.0
+	_chip(Vector2(size.x * 0.5, 34 * s + below), "MINI GAME  ·  SIMULATION", WARN, true, 13)
+	var track := Rect2(Vector2(size.x * 0.33, 74 * s + below), Vector2(size.x * 0.34, 10 * s))
+	if _narrow():
+		track = Rect2(Vector2(size.x * 0.14, 74 * s + below), Vector2(size.x * 0.72, 10 * s))
 	_rounded(track.grow(12 * s), CARD, NONE, 17 * s, 10 * s)
 	_rounded(track, Color(INK, 0.08), NONE, 5 * s)
 	var done := clampf(_run.s / _course.length, 0, 1)
@@ -701,7 +713,7 @@ func _draw_hud() -> void:
 	var ex := track.position.x + track.size.x * done
 	draw_circle(Vector2(ex, track.get_center().y), 10 * s, ACCENT, true, -1.0, true)
 	draw_circle(Vector2(ex, track.get_center().y), 5 * s, Color.WHITE, true, -1.0, true)
-	_chip(Vector2(size.x * 0.5, 124 * s), "%s   ·   %.1f s" % [_course.name, _run.t], INK_SOFT, false, 14)
+	_chip(Vector2(size.x * 0.5, 124 * s + below), "%s   ·   %.1f s" % [_course.name, _run.t], INK_SOFT, false, 14)
 	# Comfort and safety
 	var right := Rect2(Vector2(size.x - 410 * s, 28 * s), Vector2(300, 170) * s)
 	_rounded(right, CARD, NONE, 26 * s, 16 * s)
